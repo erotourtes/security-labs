@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OAuth2</title>
+    <style>
+        #loginForm {
+            display: block;
+        }
+
+        #registerForm {
+            display: none;
+        }
+    </style>
+</head>
+
+<body>
+    <div>
+        <p>Email: student$id@securitylabstestkpi.ua</p>
+        <p>Password: !VeryStrongPassword12345!</p>
+    </div>
+
+    <label for="toggle">
+        <input type="checkbox" id="toggle">
+        Toggle Login/Register
+    </label>
+
+    <form action="/auth/login" method="post" id="loginForm">
+        <button type="submit">Login</button>
+    </form>
+
+    <form action="/auth/register" method="post" id="registerForm">
+        <h2>Register</h2>
+        <label>Name: <input type="text" name="name"></label><br>
+        <label>Username: <input type="text" name="username"></label><br>
+        <label>Password: <input type="password" name="password"></label><br>
+        <label>Email: <input type="email" name="email"></label><br>
+        <button type="submit">Register</button>
+    </form>
+
+</body>
+<script defer>
+    const loginForm = document.getElementById('loginForm');
+    const registerForm = document.getElementById('registerForm');
+    const toggle = document.getElementById('toggle')
+    const modify = (isChecked) => {
+        if (isChecked) {
+            loginForm.style.display = 'none';
+            registerForm.style.display = 'block';
+        } else {
+            loginForm.style.display = 'block';
+            registerForm.style.display = 'none';
+        }
+    }
+    toggle.addEventListener('change', (e) => {
+        const isChecked = e.target.checked;
+        modify(isChecked);
+    });
+
+    modify(toggle.checked);
+</script>
+
+</html>

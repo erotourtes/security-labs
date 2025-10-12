@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Welcome</title>
+</head>
+
+<body>
+    <h1 id="greeting">Loading...</h1>
+    <button id="reloadButton">Reload page</button>
+
+    <br/>
+
+    <div>
+        <form action="/auth/logout" method="post">
+            <button type="submit">Logout</button>
+        </form>
+    </div>
+</body>
+
+
+<script defer>
+    const main = async () => {
+        document.getElementById("reloadButton").onclick = () => {
+            window.location.reload();
+        }
+
+        const user = await fetch('/auth/me', { method: "GET" });
+        if (user.ok) {
+            const userData = await user.json();
+            document.getElementById("greeting").innerText = `Welcome ${userData.user.name} to the secure area!`;
+        }
+    }
+    main();
+</script>
+
+</html>
