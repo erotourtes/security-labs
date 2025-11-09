@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import {
     ClientDataMessages,
     MessageReceived,
@@ -13,6 +15,19 @@ export const getPort = (): number => {
 
 export const getNodeName = (): string => {
     return process.env['NODE_NAME'] || 'b';
+};
+
+export const getRootCaCert = async (): Promise<string> => {
+    const CA_NODE = 'a';
+    const ROOT_CERT = 'rootCA.crt';
+    const keysPath = path.join(
+        __dirname,
+        '../../../secrets',
+        `node_${CA_NODE}`,
+    );
+    const certificatePath = path.join(keysPath, `${ROOT_CERT}`);
+    const certificate = await fs.readFile(certificatePath, 'utf-8');
+    return certificate;
 };
 
 export function assertThat(
@@ -201,3 +216,32 @@ export const createCypheredResponse = (
 };
 
 export const READY_MESSAGE = 'ready';
+
+export const verifyCertificate = ({
+    certificatePem,
+    rootCaPem,
+    host,
+}: {
+    certificatePem: string;
+    rootCaPem: string;
+    host: string;
+}) => {
+    const now = new Date();
+
+    const rootCert = new crypto.X509Certificate(rootCaPem);
+    assertThat(new Date(rootCert.validFrom) <= now, 'Root CA not yet valid');
+    assertThat(new Date(rootCert.validTo) >= now, 'Root CA expired');
+
+    const serverCert = new crypto.X509Certificate(certificatePem);
+    assertThat(
+        new Date(serverCert.validFrom) <= now,
+        'Certificate not yet valid',
+    );
+    assertThat(new Date(serverCert.validTo) >= now, 'Certificate expired');
+
+    const isMatching = serverCert.checkHost(host);
+    assertThat(isMatching, 'Certificate host mismatch');
+
+    const isSigned = serverCert.verify(rootCert.publicKey);
+    assertThat(isSigned, 'Certificate signature invalid');
+};

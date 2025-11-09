@@ -1,7 +1,12 @@
 import fs from 'node:fs/promises';
 import net from 'node:net';
 import path from 'node:path';
-import { getNodeName, getPort, MessageConsumer } from './helpers';
+import {
+    getNodeName,
+    getPort,
+    getRootCaCert,
+    MessageConsumer,
+} from './helpers';
 import {
     ClientMessages,
     MessageReceived,
@@ -22,11 +27,14 @@ const getConfig = async () => {
     const certificatePath = path.join(keysPath, `${NODE_NAME}.crt`);
     const PRIVATE_KEY = await fs.readFile(privateKeyPath, 'utf-8');
     const CERTIFICATE = await fs.readFile(certificatePath, 'utf-8');
+    const ROOT_CA = await getRootCaCert();
+
     return {
         PORT,
         NODE_NAME,
         PRIVATE_KEY,
         CERTIFICATE,
+        ROOT_CA,
     } as const;
 };
 

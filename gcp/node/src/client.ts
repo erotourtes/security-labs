@@ -1,5 +1,5 @@
 import net from 'node:net';
-import { getPort, MessageConsumer } from './helpers';
+import { getPort, getRootCaCert, MessageConsumer } from './helpers';
 import {
     ClientDataMessages,
     ClientMessages,
@@ -11,14 +11,21 @@ import {
 } from './protocol/messages';
 import { Protocol } from './protocol/protocol';
 
-const Config = {
-    PORT: getPort(),
+const getConfig = async () => {
+    const ROOT_CA = await getRootCaCert();
+    const PORT = getPort();
+    return {
+        PORT,
+        ROOT_CA,
+        SERVER_HOST: 'b.local',
+    } as const;
 };
 
 const main = async () => {
+    const config = await getConfig();
     const messageConsumer = new MessageConsumer();
 
-    const server = net.connect({ port: Config.PORT }, async () => {
+    const server = net.connect({ port: config.PORT }, async () => {
         await handshakeHandler.initiateHandShake();
     });
 
@@ -43,6 +50,8 @@ const main = async () => {
     };
 
     const handshakeHandler = new Protocol.ClientHandShakeHandler({
+        rootCa: config.ROOT_CA,
+        serverHost: config.SERVER_HOST,
         writeMessage: async (message) => {
             const res = await writeHandler(message);
             console.log(`Response:\n\n${JSON.stringify(res, null, 2)}\n`);
@@ -59,6 +68,8 @@ const main = async () => {
             console.log(
                 `Echo response from server:\n\n${JSON.stringify(result, null, 2)}\n`,
             );
+
+            server.end();
         },
     });
 

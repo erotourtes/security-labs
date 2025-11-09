@@ -6,16 +6,16 @@ import {
     Message,
     Premaster,
     READY_MESSAGE,
+    verifyCertificate,
 } from '../helpers';
 import {
     ClientDataMessages,
     ClientMessages,
-    MessageRequest,
     CMessagePremaster,
     CMessageReady,
-    ServerMessages,
-    MessageReceived,
+    MessageRequest,
     MessageResponse,
+    ServerMessages,
 } from './messages';
 
 export class ClientHandShakeHandler {
@@ -23,7 +23,8 @@ export class ClientHandShakeHandler {
     private readonly onReady: (
         createMessage: (msg: ClientDataMessages['request']) => MessageRequest,
     ) => void;
-
+    private readonly rootCa: string;
+    private readonly serverHost: string;
     private state: 'initiate_handshake' | 'ready' | 'ready_complete';
 
     private clientRandom: string | null = null;
@@ -34,10 +35,14 @@ export class ClientHandShakeHandler {
     constructor(opts: {
         writeMessage: typeof ClientHandShakeHandler.prototype.writeMessage;
         onReady: typeof ClientHandShakeHandler.prototype.onReady;
+        rootCa: string;
+        serverHost: string;
     }) {
         this.state = 'initiate_handshake';
         this.writeMessage = opts.writeMessage;
         this.onReady = opts.onReady;
+        this.rootCa = opts.rootCa;
+        this.serverHost = opts.serverHost;
     }
 
     async handleMessage(message: ServerMessages) {
@@ -86,7 +91,12 @@ export class ClientHandShakeHandler {
         const { random, sslCertificate } = message;
 
         this.serverRandom = random;
-        // TODO: validate certificate
+
+        verifyCertificate({
+            certificatePem: sslCertificate,
+            rootCaPem: this.rootCa,
+            host: this.serverHost,
+        });
         this.sslCertificate = sslCertificate;
 
         const { encrypted: premaster, decrypted: premasterSecret } =
