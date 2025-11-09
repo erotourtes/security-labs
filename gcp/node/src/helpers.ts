@@ -1,0 +1,203 @@
+import crypto from 'node:crypto';
+import {
+    ClientDataMessages,
+    MessageReceived,
+    MessageRequest,
+    MessageResponse,
+} from './protocol/messages';
+
+export const getPort = (): number => {
+    const port = process.env['PORT'] ? parseInt(process.env['PORT'], 10) : 8080;
+    return port;
+};
+
+export const getNodeName = (): string => {
+    return process.env['NODE_NAME'] || 'b';
+};
+
+export function assertThat(
+    condition: any,
+    message: string = 'Assertion failed',
+): asserts condition {
+    if (!condition) {
+        throw new Error(message);
+    }
+}
+
+export class MessageConsumer {
+    private messages: Partial<
+        Record<string, ReturnType<typeof Promise.withResolvers<unknown>>>
+    > = {};
+
+    consume({ messageId: id, response }: MessageReceived<unknown>) {
+        this.messages[id]?.resolve(response);
+        delete this.messages[id];
+    }
+
+    async waitForConsumed<T>(id: string) {
+        if (!this.messages[id]) {
+            this.messages[id] = Promise.withResolvers<unknown>();
+        }
+        return (await this.messages[id]?.promise) as T;
+    }
+}
+
+export const Premaster = {
+    encrypt: ({ sslCertificate }: { sslCertificate: string }) => {
+        const publiceKey = crypto.createPublicKey(sslCertificate);
+        const premasterSecret = crypto.randomBytes(128);
+        const encryptedPremaster = crypto.publicEncrypt(
+            {
+                key: publiceKey,
+                padding: crypto.constants.RSA_PKCS1_OAEP_PADDING,
+                oaepHash: 'sha256',
+            },
+            premasterSecret,
+        );
+        return {
+            encrypted: encryptedPremaster.toString('base64'),
+            decrypted: premasterSecret.toString('hex'),
+        };
+    },
+    decrypt: ({
+        premaster,
+        privateKey,
+    }: {
+        premaster: string;
+        privateKey: string;
+    }) => {
+        const premasterEncrypted = Buffer.from(premaster, 'base64');
+        const decrypted = crypto.privateDecrypt(
+            {
+                key: privateKey,
+                padding: crypto.constants.RSA_PKCS1_OAEP_PADDING,
+                oaepHash: 'sha256',
+            },
+            premasterEncrypted,
+        );
+
+        return decrypted.toString('hex');
+    },
+};
+
+export const genSessionKey = async ({
+    premasterSecret,
+    clientRandom,
+    serverRandom,
+}: {
+    premasterSecret: string;
+    clientRandom: string;
+    serverRandom: string;
+}) => {
+    const salt = Buffer.concat([
+        Buffer.from(clientRandom, 'hex'),
+        Buffer.from(serverRandom, 'hex'),
+    ]);
+    const infoLabel = 'tls13 derived';
+    const len = 32;
+
+    const { reject, resolve, promise } = Promise.withResolvers<ArrayBuffer>();
+    crypto.hkdf(
+        'sha256',
+        premasterSecret,
+        salt,
+        Buffer.from(infoLabel),
+        len,
+        (err, derivedKey) => {
+            if (err) {
+                reject(err);
+                return;
+            }
+            resolve(derivedKey);
+        },
+    );
+    const result = await promise;
+    return result;
+};
+
+export const Message = {
+    encrypt: ({
+        message,
+        sessionKey,
+    }: {
+        message: string;
+        sessionKey: Buffer;
+    }) => {
+        const iv = crypto.randomBytes(12);
+        const cipher = crypto.createCipheriv('aes-256-gcm', sessionKey, iv);
+
+        const encrypted = Buffer.concat([
+            cipher.update(message, 'utf8'),
+            cipher.final(),
+        ]);
+
+        // Get authentication tag (used to verify integrity)
+        const authTag = cipher.getAuthTag();
+
+        // Combine into one message: iv + tag + ciphertext
+        return Buffer.concat([iv, authTag, encrypted]).toString('base64');
+    },
+    decrypt: ({
+        sessionKey,
+        message,
+    }: {
+        sessionKey: ArrayBuffer;
+        message: string;
+    }) => {
+        const data = Buffer.from(message, 'base64');
+
+        // Extract parts
+        const iv = data.subarray(0, 12);
+        const authTag = data.subarray(12, 28); // 16 bytes tag
+        const ciphertext = data.subarray(28);
+
+        // Create decipher
+        const key = Buffer.from(new Uint8Array(sessionKey));
+        const decipher = crypto.createDecipheriv('aes-256-gcm', key, iv);
+        decipher.setAuthTag(authTag);
+
+        // Decrypt
+        const decrypted = Buffer.concat([
+            decipher.update(ciphertext),
+            decipher.final(),
+        ]);
+
+        return decrypted.toString('utf8');
+    },
+};
+
+export const createCypheredRequest = (
+    key: ArrayBuffer,
+    msg: ClientDataMessages['request'],
+): MessageRequest => {
+    const message = JSON.stringify(msg);
+    const sessionKey = Buffer.from(new Uint8Array(key));
+    const encrypted = Message.encrypt({
+        message,
+        sessionKey,
+    });
+    const request: MessageRequest = {
+        type: 'data',
+        payload: encrypted,
+    };
+    return request;
+};
+
+export const createCypheredResponse = (
+    key: ArrayBuffer,
+    msg: ClientDataMessages['response'],
+): MessageResponse => {
+    const message = JSON.stringify(msg);
+    const sessionKey = Buffer.from(new Uint8Array(key));
+    const encrypted = Message.encrypt({
+        message,
+        sessionKey,
+    });
+    const response: MessageResponse = {
+        type: 'response',
+        payload: encrypted,
+    };
+    return response;
+};
+
+export const READY_MESSAGE = 'ready';

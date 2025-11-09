@@ -5,9 +5,10 @@
     "main": "./dist/index.js",
     "scripts": {
         "build": "tsc -p ./tsconfig.json",
-        "start": "pnpm build && node ./dist/src/server.js",
-        "start:client": "pnpm build && node ./dist/src/client.js",
-        "debug": "pnpm build && node --inspect ./dist/src/server.js",
+        "server:start": "pnpm build && node ./dist/src/server.js",
+        "client:start": "pnpm build && node ./dist/src/client.js",
+        "server:debug": "pnpm build && node --inspect ./dist/src/server.js",
+        "client:debug": "pnpm build && node --inspect ./dist/src/client.js",
         "lint": "pnpm eslint .",
         "format": "prettier --write ."
     },
