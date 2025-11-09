@@ -1,0 +1,39 @@
+services:
+  node_a:
+    build: ./node
+    hostname: a.local
+    container_name: node_a
+    networks:
+      - network_ab
+      - network_ac
+      - network_ad
+
+  node_b:
+    build: ./node
+    hostname: b.local
+    container_name: node_b
+    networks:
+      - network_ab
+      - network_bc
+
+  node_c:
+    build: ./node
+    hostname: c.local
+    container_name: node_c
+    networks:
+      - network_bc
+      - network_cd
+
+  node_d:
+    build: ./node
+    hostname: d.local
+    container_name: node_d
+    networks:
+      - network_cd
+
+networks:
+  network_ab:
+  network_ac:
+  network_ad:
+  network_bc:
+  network_cd:
