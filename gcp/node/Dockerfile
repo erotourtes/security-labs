@@ -8,10 +8,9 @@ ENV PNPM_HOME="/pnpm"
 ENV PATH="$PNPM_HOME:$PATH"
 ENV CI=true
 
-WORKDIR /secrets
 WORKDIR /app
 COPY package.json pnpm-lock.yaml /app/
-COPY ./secrets /secrets
+COPY ./secrets /app/secrets
 
 
 FROM base AS prod-deps

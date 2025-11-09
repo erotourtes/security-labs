@@ -62,7 +62,8 @@ export type ServerMessages =
     | SMessageReady
     | MessageResponse;
 
-export type ClientDataMessages = {
+export type ClientDataMessageEcho = {
+    type: 'echo';
     request: {
         action: 'echo';
         message: string;
@@ -71,3 +72,19 @@ export type ClientDataMessages = {
         echoedMessage: string;
     };
 };
+
+export type ClientDataMessageForward = {
+    type: 'forward';
+    request: {
+        action: 'forward';
+        targetNode: string;
+        message: string;
+    };
+    response: {
+        forwardedMessage: string;
+    };
+};
+
+export type ClientDataMessages =
+    | ClientDataMessageEcho
+    | ClientDataMessageForward;

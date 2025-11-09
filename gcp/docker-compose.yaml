@@ -7,6 +7,11 @@ services:
       - network_ab
       - network_ac
       - network_ad
+    environment:
+      - DOCKER=true
+      - PORT=8080
+      - NODE_NAME=a
+      - NEIGHBOURS=b.local,c.local,d.local
 
   node_b:
     build: ./node
@@ -15,14 +20,25 @@ services:
     networks:
       - network_ab
       - network_bc
+    environment:
+      - DOCKER=true
+      - PORT=8080
+      - NODE_NAME=b
+      - NEIGHBOURS=a.local,c.local
 
   node_c:
     build: ./node
     hostname: c.local
     container_name: node_c
     networks:
+      - network_ac
       - network_bc
       - network_cd
+    environment:
+      - DOCKER=true
+      - PORT=8080
+      - NODE_NAME=c
+      - NEIGHBOURS=a.local,b.local,d.local
 
   node_d:
     build: ./node
@@ -30,6 +46,12 @@ services:
     container_name: node_d
     networks:
       - network_cd
+      - network_ad
+    environment:
+      - DOCKER=true
+      - PORT=8080
+      - NODE_NAME=d
+      - NEIGHBOURS=a.local,c.local
 
 networks:
   network_ab:

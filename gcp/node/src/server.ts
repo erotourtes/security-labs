@@ -2,10 +2,13 @@ import fs from 'node:fs/promises';
 import net from 'node:net';
 import path from 'node:path';
 import {
+    getHostName,
+    getNeighbourHosts,
     getNodeName,
     getPort,
     getRootCaCert,
     MessageConsumer,
+    SECRETS_PATH,
 } from './helpers';
 import {
     ClientMessages,
@@ -18,24 +21,26 @@ import { Protocol } from './protocol/protocol';
 const getConfig = async () => {
     const PORT = getPort();
     const NODE_NAME = getNodeName();
-    const keysPath = path.join(
-        __dirname,
-        '../../../secrets',
-        `node_${NODE_NAME}`,
-    );
+    const keysPath = path.join(SECRETS_PATH, `node_${NODE_NAME}`);
     const privateKeyPath = path.join(keysPath, `${NODE_NAME}.key`);
     const certificatePath = path.join(keysPath, `${NODE_NAME}.crt`);
     const PRIVATE_KEY = await fs.readFile(privateKeyPath, 'utf-8');
     const CERTIFICATE = await fs.readFile(certificatePath, 'utf-8');
     const ROOT_CA = await getRootCaCert();
+    const NEIGHBOURS = getNeighbourHosts();
+    const HOSTNAME = getHostName();
 
-    return {
+    const config = {
         PORT,
         NODE_NAME,
         PRIVATE_KEY,
         CERTIFICATE,
         ROOT_CA,
+        NEIGHBOURS,
+        HOSTNAME,
     } as const;
+    console.dir(config);
+    return config;
 };
 
 const main = async () => {

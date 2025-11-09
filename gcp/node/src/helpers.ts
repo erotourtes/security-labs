@@ -13,18 +13,38 @@ export const getPort = (): number => {
     return port;
 };
 
+export const isRunningInDocker = (): boolean => {
+    const isDocker = process.env['DOCKER'] === 'true';
+    return isDocker;
+};
+
+export const getNeighbourHosts = (): string[] => {
+    const neighboursEnv = process.env['NEIGHBOURS'] || '';
+    const neighbours = neighboursEnv
+        .split(',')
+        .map((host) => host.trim())
+        .filter((host) => host.length > 0);
+    return neighbours;
+};
+
+export const getHostName = (): string => {
+    const hostName = isRunningInDocker()
+        ? process.env['HOSTNAME']
+        : 'localhost';
+    assertThat(hostName, 'HOSTNAME environment variable is not set');
+    return hostName;
+};
+
 export const getNodeName = (): string => {
     return process.env['NODE_NAME'] || 'b';
 };
 
+export const SECRETS_PATH = path.join(__dirname, '../../secrets');
+
 export const getRootCaCert = async (): Promise<string> => {
     const CA_NODE = 'a';
     const ROOT_CERT = 'rootCA.crt';
-    const keysPath = path.join(
-        __dirname,
-        '../../../secrets',
-        `node_${CA_NODE}`,
-    );
+    const keysPath = path.join(SECRETS_PATH, `node_${CA_NODE}`);
     const certificatePath = path.join(keysPath, `${ROOT_CERT}`);
     const certificate = await fs.readFile(certificatePath, 'utf-8');
     return certificate;
