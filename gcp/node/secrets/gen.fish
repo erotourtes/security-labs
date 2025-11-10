@@ -12,3 +12,4 @@ end
 ./gen_cert.fish b
 ./gen_cert.fish c
 ./gen_cert.fish d
+./gen_cert.fish e

@@ -42,10 +42,22 @@ services:
     hostname: d.local
     container_name: node_d
     networks:
-      - network_cd
       - network_ad
+      - network_cd
+      - network_de
     environment:
       - NODE_NAME=d
+    env_file:
+      - .env
+
+  node_e:
+    build: ./node
+    hostname: e.local
+    container_name: node_e
+    networks:
+      - network_de
+    environment:
+      - NODE_NAME=e
     env_file:
       - .env
 
@@ -55,3 +67,4 @@ networks:
   network_ad:
   network_bc:
   network_cd:
+  network_de:
