@@ -8,10 +8,9 @@ services:
       - network_ac
       - network_ad
     environment:
-      - DOCKER=true
-      - PORT=8080
       - NODE_NAME=a
-      - NEIGHBOURS=b.local,c.local,d.local
+    env_file:
+      - .env
 
   node_b:
     build: ./node
@@ -21,10 +20,9 @@ services:
       - network_ab
       - network_bc
     environment:
-      - DOCKER=true
-      - PORT=8080
       - NODE_NAME=b
-      - NEIGHBOURS=a.local,c.local
+    env_file:
+      - .env
 
   node_c:
     build: ./node
@@ -35,10 +33,9 @@ services:
       - network_bc
       - network_cd
     environment:
-      - DOCKER=true
-      - PORT=8080
       - NODE_NAME=c
-      - NEIGHBOURS=a.local,b.local,d.local
+    env_file:
+      - .env
 
   node_d:
     build: ./node
@@ -48,10 +45,9 @@ services:
       - network_cd
       - network_ad
     environment:
-      - DOCKER=true
-      - PORT=8080
       - NODE_NAME=d
-      - NEIGHBOURS=a.local,c.local
+    env_file:
+      - .env
 
 networks:
   network_ab:

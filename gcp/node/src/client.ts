@@ -1,16 +1,27 @@
 import { ClientConfig, fetch } from './fetch';
-import { getPort, getRootCaCert, isRunningInDocker } from './helpers';
+import {
+    getHostName,
+    getNeighbourHosts,
+    getNodeName,
+    getPort,
+    getRootCaCert,
+    isRunningInDocker,
+} from './helpers';
 import { ClientDataMessageEcho } from './protocol/messages';
 
 const getConfig = async () => {
     const ROOT_CA = await getRootCaCert();
     const PORT = getPort();
     const IS_IN_DOCKER = isRunningInDocker();
+    const NEIGHBOURS = getNeighbourHosts();
+    const NODE = getNodeName();
     const config: ClientConfig = {
         PORT,
         ROOT_CA,
-        SERVER_HOST: 'b.local',
+        SERVER_NODE: 'b',
         IS_IN_DOCKER,
+        NEIGHBOURS,
+        NODE,
     } as const;
     console.dir(config);
     return config;

@@ -95,17 +95,23 @@ export class DataHandler {
     }
 }
 
-export const createMessage = <T>(messageObject: T) => {
-    const id = crypto.randomUUID();
-    const protocolMessage: ProtocolMessage<T> = {
-        id,
-        data: messageObject,
-    };
+export const wrapMessage = (protocolMessage: unknown) => {
     const message = JSON.stringify(protocolMessage);
     const messageBuffer = Buffer.from(message, 'utf-8');
     const headers = `Content-Length: ${messageBuffer.length}${HEADER_END_SEQUENCE}`;
     const headerBuffer = Buffer.from(headers, 'utf-8');
     const msg = Buffer.concat([headerBuffer, messageBuffer]);
+    return msg;
+};
+
+export const createMessage = <T>(messageObject: T, route: string[]) => {
+    const id = crypto.randomUUID();
+    const protocolMessage: ProtocolMessage<T> = {
+        id,
+        route,
+        data: messageObject,
+    };
+    const msg = wrapMessage(protocolMessage);
 
     console.log(`Created message (${id}):\n\n${msg.toString()}\n\n`);
 

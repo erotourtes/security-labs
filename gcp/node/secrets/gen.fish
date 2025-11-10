@@ -8,6 +8,7 @@ end
 
 ./gen_root.fish
 
+./gen_cert.fish a
 ./gen_cert.fish b
 ./gen_cert.fish c
 ./gen_cert.fish d

@@ -18,12 +18,9 @@ export const isRunningInDocker = (): boolean => {
     return isDocker;
 };
 
-export const getNeighbourHosts = (): string[] => {
-    const neighboursEnv = process.env['NEIGHBOURS'] || '';
-    const neighbours = neighboursEnv
-        .split(',')
-        .map((host) => host.trim())
-        .filter((host) => host.length > 0);
+export const getNeighbourHosts = (): string => {
+    const neighbours = process.env['NEIGHBOURS'];
+    assertThat(neighbours, 'NEIGHBOURS environment variable is not set');
     return neighbours;
 };
 

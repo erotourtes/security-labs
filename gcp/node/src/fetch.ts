@@ -1,5 +1,8 @@
+import AsyncLock from 'async-lock';
 import net from 'node:net';
-import { MessageConsumer } from './helpers';
+import { EventEmitter } from 'node:stream';
+import { assertThat, MessageConsumer } from './helpers';
+import { wrapMessage } from './protocol/data_handler';
 import {
     ClientDataMessages,
     ClientMessages,
@@ -7,15 +10,18 @@ import {
     MessageRequest,
     MessageResponse,
     ProtocolMessage,
-    ServerMessages,
+    ServerMessages
 } from './protocol/messages';
 import { Protocol } from './protocol/protocol';
+import { createMap } from './routes/routes';
 
 export type ClientConfig = {
     readonly PORT: number;
     readonly ROOT_CA: string;
-    readonly SERVER_HOST: string;
+    readonly SERVER_NODE: string;
+    readonly NODE: string;
     readonly IS_IN_DOCKER: boolean;
+    readonly NEIGHBOURS: string;
 };
 
 export const fetch = async <T extends ClientDataMessages>(
@@ -24,11 +30,18 @@ export const fetch = async <T extends ClientDataMessages>(
 ): Promise<T['response']> => {
     const messageConsumer = new MessageConsumer();
     const fetchPromise = Promise.withResolvers<T['response']>();
+    const routeMap = createMap(config.NEIGHBOURS);
+
+    const route = routeMap.findRoute(config.NODE, config.SERVER_NODE);
+    assertThat(
+        route && route.length >= 2,
+        `No route found from ${config.NODE} to ${config.SERVER_NODE}`,
+    );
 
     const server = net.connect(
         {
             port: config.PORT,
-            host: config.IS_IN_DOCKER ? config.SERVER_HOST : 'localhost',
+            host: config.IS_IN_DOCKER ? `${route[1]}.local` : 'localhost',
         },
         async () => {
             await handshakeHandler.initiateHandShake();
@@ -36,7 +49,7 @@ export const fetch = async <T extends ClientDataMessages>(
     );
 
     const writeHandler = async <TRes, T extends ClientMessages>(message: T) => {
-        const { msg, id } = Protocol.createMessage(message);
+        const { msg, id } = Protocol.createMessage(message, route);
         const promise = messageConsumer.waitForConsumed<TRes>(id);
         server.write(msg);
         const response = await promise;
@@ -57,7 +70,7 @@ export const fetch = async <T extends ClientDataMessages>(
 
     const handshakeHandler = new Protocol.ClientHandShakeHandler({
         rootCa: config.ROOT_CA,
-        serverHost: config.SERVER_HOST,
+        serverHost: `${config.SERVER_NODE}.local`,
         writeMessage: async (message) => {
             const res = await writeHandler(message);
             console.log(`Response:\n\n${JSON.stringify(res, null, 2)}\n`);
@@ -102,7 +115,7 @@ export const fetch = async <T extends ClientDataMessages>(
             messageId: msg.id,
             response: result,
         };
-        server.write(Protocol.createMessage(echo).msg);
+        server.write(Protocol.createMessage(echo, msg.route).msg);
     });
 
     server.on('data', (data) => {
@@ -110,4 +123,57 @@ export const fetch = async <T extends ClientDataMessages>(
     });
 
     return await fetchPromise.promise;
+};
+
+export const createFetchTransfer = ({ config }: { config: ClientConfig }) => {
+    const readyPromise = Promise.withResolvers<void>();
+    const server = net.connect(
+        {
+            port: config.PORT,
+            host: config.IS_IN_DOCKER
+                ? `${config.SERVER_NODE}.local`
+                : 'localhost',
+        },
+        async () => {
+            readyPromise.resolve();
+        },
+    );
+
+    const emitter = new EventEmitter();
+    const dataHandler = new Protocol.DataHandler(async (messageBuffer) => {
+        const message = messageBuffer.toString();
+        const msg = JSON.parse(message) as ProtocolMessage<
+            MessageReceived<unknown>
+        >;
+
+        console.log('Fetched transfer response:\n', msg.data);
+        emitter.emit('message', msg);
+    });
+
+    server.on('data', (data) => {
+        dataHandler.appendData(data);
+    });
+
+    const lock = new AsyncLock();
+
+    const fetchTransfer = async (
+        request: ProtocolMessage,
+    ): Promise<ProtocolMessage> => {
+        await readyPromise.promise;
+
+        const fetchPromise = Promise.withResolvers<ProtocolMessage>();
+        server.write(wrapMessage(request));
+        server.once('error', (err) => {
+            console.error('Connection error:', err);
+            fetchPromise.reject(err);
+        });
+        emitter.once('message', (message) => {
+            fetchPromise.resolve(message);
+        });
+
+        return await fetchPromise.promise;
+    };
+
+    return async (request: ProtocolMessage) =>
+        lock.acquire('fetchTransfer', () => fetchTransfer(request));
 };

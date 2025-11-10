@@ -1,12 +1,15 @@
 import fs from 'node:fs/promises';
 import net from 'node:net';
 import path from 'node:path';
+import { ClientConfig, createFetchTransfer } from './fetch';
 import {
+    assertThat,
     getHostName,
     getNeighbourHosts,
     getNodeName,
     getPort,
     getRootCaCert,
+    isRunningInDocker,
     MessageConsumer,
     SECRETS_PATH,
 } from './helpers';
@@ -14,9 +17,9 @@ import {
     ClientMessages,
     MessageReceived,
     ProtocolMessage,
-    ServerMessages,
 } from './protocol/messages';
 import { Protocol } from './protocol/protocol';
+import { wrapMessage } from './protocol/data_handler';
 
 const getConfig = async () => {
     const PORT = getPort();
@@ -29,6 +32,7 @@ const getConfig = async () => {
     const ROOT_CA = await getRootCaCert();
     const NEIGHBOURS = getNeighbourHosts();
     const HOSTNAME = getHostName();
+    const IS_IN_DOCKER = isRunningInDocker();
 
     const config = {
         PORT,
@@ -38,6 +42,7 @@ const getConfig = async () => {
         ROOT_CA,
         NEIGHBOURS,
         HOSTNAME,
+        IS_IN_DOCKER,
     } as const;
     console.dir(config);
     return config;
@@ -45,6 +50,17 @@ const getConfig = async () => {
 
 const main = async () => {
     const config = await getConfig();
+    const getFetchConfig = ({ node }: { node: string }) => {
+        const res: ClientConfig = {
+            PORT: config.PORT,
+            ROOT_CA: config.ROOT_CA,
+            NODE: config.NODE_NAME,
+            SERVER_NODE: node,
+            IS_IN_DOCKER: config.IS_IN_DOCKER,
+            NEIGHBOURS: config.NEIGHBOURS,
+        };
+        return res;
+    };
 
     const server = net.createServer((socket) => {
         console.log(
@@ -55,30 +71,50 @@ const main = async () => {
 
         const messageConsumer = new MessageConsumer();
 
-        const handleWrite = async <T extends ServerMessages>(message: T) => {
-            const { msg, id } = Protocol.createMessage(message);
-            const promise = messageConsumer.waitForConsumed<null>(id);
-            socket.write(msg);
-            return await promise;
-        };
-
         const handshakeHandler = new Protocol.ServerHandShakeHandler({
             privateKey: config.PRIVATE_KEY,
             certificate: config.CERTIFICATE,
-            writeMessage: async (message) => {
-                await handleWrite(message);
-            },
             handleRequest: async (a) => {
                 switch (a.action) {
                     case 'echo':
                         return {
-                            echoedMessage: a.message,
+                            echoedMessage: `node_${config.HOSTNAME}: ${a.message}`,
                         };
-                    default:
-                        throw new Error(`Unknown action: ${(a as any).action}`);
                 }
             },
         });
+
+        const fetchTransfers = new Map<
+            string,
+            ReturnType<typeof createFetchTransfer>
+        >();
+
+        const handleTransfer = async (msg: ProtocolMessage) => {
+            const route = msg.route;
+            const currentNode = route.findIndex((v) => v === config.NODE_NAME);
+            const nextNode = route[currentNode + 1];
+
+            console.log(
+                `Forwarding message ${msg.id} to next node: ${nextNode}`,
+            );
+
+            assertThat(nextNode, 'Next node in route is undefined');
+            if (!fetchTransfers.has(nextNode)) {
+                const fetchConfig = getFetchConfig({ node: nextNode });
+                const fetchTransfer = createFetchTransfer({
+                    config: fetchConfig,
+                });
+                fetchTransfers.set(nextNode, fetchTransfer);
+            }
+
+            const response = await fetchTransfers.get(nextNode)!({
+                route,
+                id: msg.id,
+                data: msg.data,
+            });
+
+            socket.write(wrapMessage(response));
+        };
 
         const handler = new Protocol.DataHandler(
             async (messageBuffer: Buffer) => {
@@ -87,7 +123,14 @@ const main = async () => {
                     ClientMessages | MessageReceived
                 >;
 
+                const isFinalRecipient = msg.route.at(-1) === config.NODE_NAME;
+                if (!isFinalRecipient) {
+                    await handleTransfer(msg);
+                    return;
+                }
+
                 if (msg.data.type == 'received') {
+                    console.log(`Handling received message ${msg.id}`);
                     messageConsumer.consume({
                         messageId: msg.data.messageId,
                         response: null, // Not implemented for server
@@ -97,12 +140,23 @@ const main = async () => {
                 }
 
                 const result = await handshakeHandler.handleMessage(msg.data);
-                const echo: MessageReceived<unknown> = {
-                    type: 'received',
-                    messageId: msg.id,
-                    response: result,
-                };
-                socket.write(Protocol.createMessage(echo).msg);
+                if (!result || result.type === 'response') {
+                    console.log(`Handling message ${msg.id} completed`);
+                    const echo: MessageReceived<unknown> = {
+                        type: 'received',
+                        messageId: msg.id,
+                        response: result,
+                    };
+                    socket.write(
+                        Protocol.createMessage(echo, msg.route.toReversed())
+                            .msg,
+                    );
+                } else {
+                    socket.write(
+                        Protocol.createMessage(result, msg.route.toReversed())
+                            .msg,
+                    );
+                }
             },
         );
 
@@ -112,9 +166,12 @@ const main = async () => {
 
         socket.on('error', (err) => {
             console.error('Socket error:', err);
-            const msg = Protocol.createMessage({
-                error: `Error processing data ${err.message}`,
-            }).msg;
+            const msg = Protocol.createMessage(
+                {
+                    error: `Error processing data ${err.message}`,
+                },
+                [],
+            ).msg;
             socket.write(msg);
         });
     });

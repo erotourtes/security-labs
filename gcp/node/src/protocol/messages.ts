@@ -10,6 +10,7 @@ export type MessageReceived<TResponse = void> = {
 
 export type ProtocolMessage<T = unknown> = {
     id: string;
+    route: string[];
     data: T;
 };
 
@@ -62,6 +63,10 @@ export type ServerMessages =
     | SMessageReady
     | MessageResponse;
 
+/**
+ * Fetch messages
+ */
+
 export type ClientDataMessageEcho = {
     type: 'echo';
     request: {
@@ -73,18 +78,4 @@ export type ClientDataMessageEcho = {
     };
 };
 
-export type ClientDataMessageForward = {
-    type: 'forward';
-    request: {
-        action: 'forward';
-        targetNode: string;
-        message: string;
-    };
-    response: {
-        forwardedMessage: string;
-    };
-};
-
-export type ClientDataMessages =
-    | ClientDataMessageEcho
-    | ClientDataMessageForward;
+export type ClientDataMessages = ClientDataMessageEcho;

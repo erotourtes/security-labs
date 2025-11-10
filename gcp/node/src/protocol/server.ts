@@ -1,3 +1,4 @@
+import AsyncLock from 'async-lock';
 import crypto from 'node:crypto';
 import {
     assertThat,
@@ -10,17 +11,18 @@ import {
 import {
     ClientDataMessages,
     ClientMessages,
-    ServerMessages,
-    SMessageReady,
+    MessageResponse,
+    SMessageInitialHandShake,
+    SMessageReady
 } from './messages';
 
 export class ServerHandShakeHandler {
-    private readonly writeMessage: (data: ServerMessages) => Promise<void>;
     private readonly handleRequest: <T extends ClientDataMessages>(
         reqeust: ClientDataMessages['request'],
     ) => Promise<T['response']>;
     private readonly privateKey: string;
     private readonly certificate: string;
+    private readonly lock: AsyncLock = new AsyncLock();
 
     private state:
         | 'initial_handshake'
@@ -33,38 +35,52 @@ export class ServerHandShakeHandler {
     private sessionSecret: ArrayBuffer | null = null;
 
     constructor(opts: {
-        writeMessage: typeof ServerHandShakeHandler.prototype.writeMessage;
         handleRequest: typeof ServerHandShakeHandler.prototype.handleRequest;
         privateKey: string;
         certificate: string;
     }) {
         this.state = 'initial_handshake';
-        this.writeMessage = opts.writeMessage;
         this.handleRequest = opts.handleRequest;
         this.privateKey = opts.privateKey;
         this.certificate = opts.certificate;
     }
 
     async handleMessage(message: ClientMessages) {
+        console.log(
+            'Handshake handler state:',
+            this.state,
+            ' handling message:',
+            message,
+        );
         const { state } = this;
-        const handlers: Record<
-            typeof state,
-            (message: ClientMessages) => Promise<unknown>
-        > = {
-            initial_handshake: this.handleInitialHandShake.bind(this),
-            premaster_secret: this.handlePremasterSecret.bind(this),
-            ready: this.handleReady.bind(this),
-            ready_complete: this.handleReadyComplete.bind(this),
+        const handlers = {
+            initial_handshake: (message: ClientMessages) =>
+                this.lock.acquire('handshake', async () => {
+                    return await this.handleInitialHandShake(message);
+                }),
+            premaster_secret: (message: ClientMessages) =>
+                this.lock.acquire('handshake', async () => {
+                    return await this.handlePremasterSecret(message);
+                }),
+            ready: (message: ClientMessages) =>
+                this.lock.acquire('handshake', async () => {
+                    return await this.handleReady(message);
+                }),
+            ready_complete: (message: ClientMessages) =>
+                this.handleReadyComplete(message),
         };
         const handler = handlers[state];
         return await handler(message);
     }
 
-    private async handleInitialHandShake(message: ClientMessages) {
+    private async handleInitialHandShake(
+        message: ClientMessages,
+    ): Promise<SMessageInitialHandShake> {
         assertThat(
             message.type === 'initial_handshake',
             `Expected initial_handshake message`,
         );
+        console.log('Handling initial handshake message');
 
         const clientRandom = message.random;
         this.clientRandom = clientRandom;
@@ -72,16 +88,21 @@ export class ServerHandShakeHandler {
         const serverRandom = crypto.randomBytes(256).toString('hex');
         this.serverRandom = serverRandom;
         this.state = 'premaster_secret';
+        console.log('Transitioning to premaster_secret state', this.state);
 
-        await this.writeMessage({
+        const initialMsg: SMessageInitialHandShake = {
             type: 'initial_handshake',
             random: serverRandom,
             sslCertificate: this.certificate,
-        });
+        };
+        return initialMsg;
     }
 
-    private async handlePremasterSecret(message: ClientMessages) {
+    private async handlePremasterSecret(
+        message: ClientMessages,
+    ): Promise<SMessageReady> {
         assertThat(message.type === 'premaster', `Expected premaster message`);
+        console.log('Handling premaster secret message');
 
         const premaster = Premaster.decrypt({
             premaster: message.premaster,
@@ -106,11 +127,12 @@ export class ServerHandShakeHandler {
                 message: READY_MESSAGE,
             }),
         };
-        await this.writeMessage(readyMsg);
+        return readyMsg;
     }
 
-    private async handleReady(message: ClientMessages) {
+    private async handleReady(message: ClientMessages): Promise<void> {
         assertThat(message.type === 'ready', `Expected ready message`);
+        console.log('Handling ready message');
 
         const payload = Message.decrypt({
             message: message.payload,
@@ -121,11 +143,15 @@ export class ServerHandShakeHandler {
         this.state = 'ready_complete';
     }
 
-    private async handleReadyComplete(request: ClientMessages) {
+    private async handleReadyComplete(
+        request: ClientMessages,
+    ): Promise<MessageResponse> {
         assertThat(
             request.type === 'data',
             `Expected data message in ready_complete state`,
         );
+        console.log('Handling ready complete message');
+
         const decyphered = Message.decrypt({
             message: request.payload,
             sessionKey: this.getSessionKey(),
