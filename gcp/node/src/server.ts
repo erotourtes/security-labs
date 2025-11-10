@@ -12,14 +12,15 @@ import {
     isRunningInDocker,
     MessageConsumer,
     SECRETS_PATH,
+    verifyCertificateSafe,
 } from './helpers';
+import { wrapMessage } from './protocol/data_handler';
 import {
     ClientMessages,
     MessageReceived,
     ProtocolMessage,
 } from './protocol/messages';
 import { Protocol } from './protocol/protocol';
-import { wrapMessage } from './protocol/data_handler';
 
 const getConfig = async () => {
     const PORT = getPort();
@@ -80,6 +81,13 @@ const main = async () => {
                         return {
                             echoedMessage: `node_${config.HOSTNAME}: ${a.message}`,
                         };
+                    case 'certificate':
+                        const valid = await verifyCertificateSafe({
+                            certificatePem: a.certificate,
+                            host: a.host,
+                            rootCaPem: config.ROOT_CA,
+                        });
+                        return { valid };
                 }
             },
         });
@@ -129,7 +137,7 @@ const main = async () => {
                     return;
                 }
 
-                if (msg.data.type == 'received') {
+                if (msg.data.type === 'received') {
                     console.log(`Handling received message ${msg.id}`);
                     messageConsumer.consume({
                         messageId: msg.data.messageId,

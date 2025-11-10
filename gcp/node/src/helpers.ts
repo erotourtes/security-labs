@@ -262,3 +262,24 @@ export const verifyCertificate = ({
     const isSigned = serverCert.verify(rootCert.publicKey);
     assertThat(isSigned, 'Certificate signature invalid');
 };
+
+export const verifyCertificateSafe = ({
+    certificatePem,
+    rootCaPem,
+    host,
+}: {
+    certificatePem: string;
+    rootCaPem: string;
+    host: string;
+}): boolean => {
+    try {
+        verifyCertificate({ certificatePem, rootCaPem, host });
+        return true;
+    } catch (_) {
+        return false;
+    }
+};
+
+export const sleep = ({ ms }: { ms: number }) => {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+};

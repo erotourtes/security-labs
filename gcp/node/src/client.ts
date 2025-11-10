@@ -1,13 +1,15 @@
 import { ClientConfig, fetch } from './fetch';
 import {
-    getHostName,
     getNeighbourHosts,
     getNodeName,
     getPort,
     getRootCaCert,
     isRunningInDocker,
+    sleep
 } from './helpers';
-import { ClientDataMessageEcho } from './protocol/messages';
+import {
+    ClientDataMessageEcho
+} from './protocol/messages';
 
 const getConfig = async () => {
     const ROOT_CA = await getRootCaCert();
@@ -29,12 +31,31 @@ const getConfig = async () => {
 
 const main = async () => {
     const config = await getConfig();
-    const response = await fetch<ClientDataMessageEcho>(config, {
+    const responseEcho = await fetch<ClientDataMessageEcho>(config, {
         action: 'echo',
         message: 'Hello from fetch client!',
     });
-    await new Promise((resolve) => setTimeout(resolve, 500));
-    console.log('-'.repeat(50), '\nReceived response from server:', response);
+    await sleep({ ms: 300 });
+    console.log(
+        '-'.repeat(50),
+        '\nReceived response from server:',
+        responseEcho,
+    );
+
+    // await sleep({ ms: 1000 });
+    // const responseCertificate = await fetch<ClientDataMessageCertificate>(
+    //     config,
+    //     {
+    //         action: 'certificate',
+    //         certificate: `-----BEGIN INVALID CERTIFICATE----- MIIEFDCCAfygAwIBAgIUC6jpb+`,
+    //         host: 'wrong.local',
+    //     },
+    // );
+    // console.log(
+    //     '-'.repeat(50),
+    //     '\nReceived response from server:',
+    //     responseCertificate,
+    // );
 };
 
 main();

@@ -77,5 +77,18 @@ export type ClientDataMessageEcho = {
         echoedMessage: string;
     };
 };
+export type ClientDataMessageCertificate = {
+    type: 'certificate';
+    request: {
+        action: 'certificate';
+        certificate: string;
+        host: string;
+    };
+    response: {
+        valid: boolean;
+    };
+};
 
-export type ClientDataMessages = ClientDataMessageEcho;
+export type ClientDataMessages =
+    | ClientDataMessageEcho
+    | ClientDataMessageCertificate;
