@@ -1,7 +1,7 @@
 import AsyncLock from 'async-lock';
 import net from 'node:net';
 import { EventEmitter } from 'node:stream';
-import { assertThat, MessageConsumer } from './helpers';
+import { assertThat, MessageConsumer, sleep } from './helpers';
 import { wrapMessage } from './protocol/data_handler';
 import {
     ClientDataMessages,
@@ -10,7 +10,7 @@ import {
     MessageRequest,
     MessageResponse,
     ProtocolMessage,
-    ServerMessages
+    ServerMessages,
 } from './protocol/messages';
 import { Protocol } from './protocol/protocol';
 import { createMap } from './routes/routes';
@@ -48,10 +48,28 @@ export const fetch = async <T extends ClientDataMessages>(
         },
     );
 
+    const slowConnectionLock = new AsyncLock();
+    const SIMULATE_SLOW_CONNECTION = false;
     const writeHandler = async <TRes, T extends ClientMessages>(message: T) => {
         const { msg, id } = Protocol.createMessage(message, route);
         const promise = messageConsumer.waitForConsumed<TRes>(id);
-        server.write(msg);
+
+        if (SIMULATE_SLOW_CONNECTION) {
+            await slowConnectionLock.acquire('writeHandler', async () => {
+                const CHUNK_SIZE = 10;
+                let start = 0;
+                while (start < msg.length) {
+                    const end = Math.min(start + CHUNK_SIZE, msg.length);
+                    const chunk = msg.subarray(start, end);
+                    await sleep({ ms: 50 }); // SLow connection
+                    server.write(chunk);
+                    start = end;
+                }
+            });
+        } else {
+            server.write(msg);
+        }
+
         const response = await promise;
         return response;
     };
