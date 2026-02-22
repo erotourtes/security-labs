@@ -1,0 +1,14 @@
+services:
+  snyk:
+    build:
+      context: .
+      dockerfile: Dockerfile.snyk
+    ports:
+      - "3000:3000"
+    environment:
+      - PORT=3000
+    env_file:
+      - .env.ignore
+    volumes:
+      - .:/app
+      - /var/run/docker.sock:/var/run/docker.sock

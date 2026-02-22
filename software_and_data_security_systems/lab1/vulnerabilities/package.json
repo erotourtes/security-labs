@@ -1,0 +1,21 @@
+{
+  "name": "vulnerabilities",
+  "module": "index.ts",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "bun run index.ts",
+    "start:watch": "bun run index.ts --watch"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "@types/lodash": "^4.17.23"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
+  },
+  "dependencies": {
+    "lodash": "4.16.0",
+    "zod": "^4.3.6"
+  }
+}
