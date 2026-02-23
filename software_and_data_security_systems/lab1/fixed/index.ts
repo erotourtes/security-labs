@@ -72,6 +72,7 @@ const endpointFile = async (req: Request) => {
       headers: { "Content-Type": "text/plain" },
     });
   } catch (error) {
+    console.error("Error reading file:", error);
     return new Response("File not found", { status: 404 });
   }
 };
@@ -81,12 +82,22 @@ const server = Bun.serve({
   development: config.env === "development",
   routes: {
     "/": async (req) => {
-      const response = await endpointRoot(req);
-      return response;
+      try {
+        const response = await endpointRoot(req);
+        return response;
+      } catch (error) {
+        console.error("Error in endpointRoot:", error);
+        return new Response("Internal Server Error", { status: 500 });
+      }
     },
     "/file": async (req) => {
-      const response = await endpointFile(req);
-      return response;
+      try {
+        const response = await endpointFile(req);
+        return response;
+      } catch (error) {
+        console.error("Error in endpointFile:", error);
+        return new Response("Internal Server Error", { status: 500 });
+      }
     },
   },
   fetch(_req) {

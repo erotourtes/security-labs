@@ -38,15 +38,15 @@ snyk_docker() {
     snyk_exists || return 1
     snyk_auth || return 1
 
-    if [ -f Dockerfile.snyk ]; then
+    if [ -f Dockerfile ]; then
         echo "Dockerfile detected. Building image..."
 
         image_name="snyk-temp-image"
 
-        docker build -t "$image_name" -f Dockerfile.snyk . >/dev/null
+        docker build -t "$image_name" -f Dockerfile . >/dev/null
         if [ $? -eq 0 ]; then
             echo "Running container scan..."
-            snyk container test "$image_name" --file=Dockerfile.snyk
+            snyk container test "$image_name" --file=Dockerfile
         else
             echo "Docker build failed. Skipping container scan."
         fi

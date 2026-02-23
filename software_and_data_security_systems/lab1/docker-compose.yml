@@ -1,14 +1,30 @@
 services:
-  snyk:
+  lab1:
     build:
       context: .
-      dockerfile: Dockerfile.snyk
+      dockerfile: Dockerfile
     ports:
       - "3000:3000"
     environment:
       - PORT=3000
+      - SONAR_HOST_URL=http://sonar:9000
     env_file:
       - .env.ignore
     volumes:
       - .:/app
       - /var/run/docker.sock:/var/run/docker.sock
+  sonar:
+    # Default login/password: admin / admin
+    # Updated password: admin_ADMIN_secure_pa44w0rd
+    image: sonarqube:26.2.0.119303-community
+    ports:
+      - "9000:9000"
+    volumes:
+      - sonarqube_data:/opt/sonarqube/data
+      - sonarqube_extensions:/opt/sonarqube/extensions
+      - sonarqube_logs:/opt/sonarqube/logs
+
+volumes:
+  sonarqube_data:
+  sonarqube_extensions:
+  sonarqube_logs:

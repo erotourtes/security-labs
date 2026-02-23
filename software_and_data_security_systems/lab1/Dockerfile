@@ -23,6 +23,13 @@ RUN curl https://static.snyk.io/cli/latest/snyk-linux -o snyk && \
 # Bun
 RUN curl -fsSL https://bun.com/install | bash
 
-RUN PATH="$PATH:/usr/local/bin"
+# SonarScanner CLI
+RUN curl -fsSL https://binaries.sonarsource.com/Distribution/sonar-scanner-cli/sonar-scanner-cli-6.2.1.4610-linux-x64.zip -o sonar-scanner.zip && \
+    unzip sonar-scanner.zip && \
+    mv sonar-scanner-6.2.1.4610-linux-x64 /opt/sonar-scanner && \
+    rm sonar-scanner.zip && \
+    ln -s /opt/sonar-scanner/bin/sonar-scanner /usr/local/bin/sonar-scanner
+
+ENV PATH="$PATH:/usr/local/bin:/opt/sonar-scanner/bin"
 
 CMD [ "sleep", "infinity" ]
