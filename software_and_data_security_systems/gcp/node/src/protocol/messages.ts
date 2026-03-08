@@ -78,6 +78,33 @@ export type ClientDataMessageEcho = {
     };
 };
 
+export type ClientDataMessageBroadcast = {
+    type: 'broadcast';
+    request: {
+        action: 'broadcast';
+        message: string;
+    };
+    response: {
+        success: boolean;
+        node: string;
+    };
+};
+
+export type ClientDataMessageFile = {
+    type: 'file';
+    request: {
+        action: 'file';
+        filePath: string;
+        chunkIndex: number;
+        isFinalChunk: boolean;
+        chunkContent: string;
+    };
+    response: {
+        fileFirstChars: string;
+        fileSize: number;
+    };
+};
+
 export type ClientDataMessageCertificate = {
     type: 'certificate';
     request: {
@@ -92,5 +119,6 @@ export type ClientDataMessageCertificate = {
 
 export type ClientDataMessages =
     | ClientDataMessageEcho
-    | ClientDataMessageCertificate;
-
+    | ClientDataMessageCertificate
+    | ClientDataMessageBroadcast
+    | ClientDataMessageFile;

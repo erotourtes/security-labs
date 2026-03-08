@@ -72,6 +72,9 @@ const main = async () => {
 
         const messageConsumer = new MessageConsumer();
 
+        let fileSize = 0;
+        let firstChunk = '';
+
         const handshakeHandler = new Protocol.ServerHandShakeHandler({
             privateKey: config.PRIVATE_KEY,
             certificate: config.CERTIFICATE,
@@ -88,6 +91,24 @@ const main = async () => {
                             rootCaPem: config.ROOT_CA,
                         });
                         return { valid };
+                    case 'broadcast':
+                        return {
+                            success: true,
+                            node: `node_${config.HOSTNAME} broadcasted: ${a.message}`,
+                        };
+                    case 'file':
+                        console.log(
+                            `File(${path.basename(a.filePath)}: ${a.chunkIndex})`,
+                            a.chunkContent,
+                        );
+                        if (a.chunkIndex === 0) {
+                            firstChunk = a.chunkContent;
+                        }
+                        fileSize += a.chunkContent.length;
+                        return {
+                            fileFirstChars: firstChunk.slice(0, 10),
+                            fileSize: fileSize,
+                        };
                 }
             },
         });

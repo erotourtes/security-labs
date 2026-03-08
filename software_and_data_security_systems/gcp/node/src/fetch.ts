@@ -4,6 +4,7 @@ import { EventEmitter } from 'node:stream';
 import { assertThat, MessageConsumer, sleep } from './helpers';
 import { wrapMessage } from './protocol/data_handler';
 import {
+    ClientDataMessageFile,
     ClientDataMessages,
     ClientMessages,
     MessageReceived,
@@ -14,6 +15,8 @@ import {
 } from './protocol/messages';
 import { Protocol } from './protocol/protocol';
 import { createMap } from './routes/routes';
+import { createReadStream } from 'node:fs';
+import { stat } from 'node:fs/promises';
 
 export type ClientConfig = {
     readonly PORT: number;
@@ -24,7 +27,7 @@ export type ClientConfig = {
     readonly NEIGHBOURS: string;
 };
 
-export const fetch = async <T extends ClientDataMessages>(
+const fetchSingle = async <T extends ClientDataMessages>(
     config: ClientConfig,
     request: T['request'],
 ): Promise<T['response']> => {
@@ -94,6 +97,43 @@ export const fetch = async <T extends ClientDataMessages>(
             console.log(`Response:\n\n${JSON.stringify(res, null, 2)}\n`);
         },
         onReady: async (cypherMessage) => {
+            if (request.action === 'file') {
+                const stream = createReadStream(request.filePath, {
+                    highWaterMark: 1024,
+                    encoding: 'utf-8',
+                });
+                let chunkIndex = 0;
+                const fileSize = await stat(request.filePath).then(
+                    (stats) => stats.size,
+                );
+
+                for await (const chunk of stream) {
+                    const isFinalChunk = stream.bytesRead >= fileSize;
+                    const messageRequest: ClientDataMessageFile['request'] = {
+                        action: 'file',
+                        filePath: request.filePath,
+                        chunkIndex,
+                        isFinalChunk,
+                        chunkContent: chunk,
+                    };
+                    const result = await writeWithResponse<T>({
+                        cypherMessage,
+                        request: messageRequest,
+                    });
+                    console.log(
+                        'Sent chunk index:',
+                        chunkIndex,
+                        'isFinalChunk:',
+                        isFinalChunk,
+                    );
+                    if (isFinalChunk) {
+                        fetchPromise.resolve(result);
+                    }
+                    chunkIndex++;
+                }
+                server.end();
+                return;
+            }
             const result = await writeWithResponse<T>({
                 cypherMessage,
                 request,
@@ -141,6 +181,40 @@ export const fetch = async <T extends ClientDataMessages>(
     });
 
     return await fetchPromise.promise;
+};
+
+export const fetch = async <T extends ClientDataMessages>(
+    config: ClientConfig,
+    request: T['request'],
+) => {
+    const getAllNeighbours = () => {
+        const neighbourNodes = new Set(
+            config.NEIGHBOURS.split(',').flatMap((e) => e.split(':')),
+        );
+        neighbourNodes.delete(config.NODE);
+        const result = Array.from(neighbourNodes);
+        return result;
+    };
+
+    const neighbours =
+        request.action === 'broadcast'
+            ? getAllNeighbours()
+            : [config.SERVER_NODE];
+    const responses = await Promise.all(
+        neighbours.map((neighbour) =>
+            fetchSingle(
+                {
+                    ...config,
+                    SERVER_NODE: neighbour,
+                },
+                request,
+            ),
+        ),
+    );
+    if (request.action === 'broadcast') {
+        return responses;
+    }
+    return responses[0];
 };
 
 export const createFetchTransfer = ({ config }: { config: ClientConfig }) => {

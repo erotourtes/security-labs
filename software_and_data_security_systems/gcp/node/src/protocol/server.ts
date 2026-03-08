@@ -13,7 +13,7 @@ import {
     ClientMessages,
     MessageResponse,
     SMessageInitialHandShake,
-    SMessageReady
+    SMessageReady,
 } from './messages';
 
 export class ServerHandShakeHandler {

@@ -1,15 +1,16 @@
+import Utils from 'node:util';
 import { ClientConfig, fetch } from './fetch';
 import {
+    assertThat,
     getNeighbourHosts,
     getNodeName,
     getPort,
     getRootCaCert,
     isRunningInDocker,
-    sleep
+    sleep,
 } from './helpers';
-import {
-    ClientDataMessageEcho
-} from './protocol/messages';
+import { ClientDataMessages } from './protocol/messages';
+import path from 'node:path';
 
 const getConfig = async () => {
     const ROOT_CA = await getRootCaCert();
@@ -30,16 +31,45 @@ const getConfig = async () => {
 };
 
 const main = async () => {
-    const config = await getConfig();
-    const responseEcho = await fetch<ClientDataMessageEcho>(config, {
-        action: 'echo',
-        message: 'Hello from fetch client!',
+    const { values } = Utils.parseArgs({
+        options: {
+            type: {
+                type: 'string',
+                short: 't',
+                multiple: false,
+                default: 'echo',
+            },
+        },
     });
+
+    const sendType = values.type;
+    assertThat(
+        sendType === 'echo' || sendType === 'broadcast' || sendType === 'file',
+        `Invalid type: ${sendType}`,
+    );
+
+    const config = await getConfig();
+    const responseEcho = await fetch<ClientDataMessages>(
+        config,
+        sendType === 'file'
+            ? {
+                  action: 'file',
+                  filePath: path.join(__dirname, 'fetch.js'),
+                  // For simplicity, not to define another type
+                  chunkIndex: 0,
+                  chunkContent: '',
+                  isFinalChunk: false,
+              }
+            : {
+                  action: sendType === 'echo' ? 'echo' : 'broadcast',
+                  message: 'Hello from fetch client!',
+              },
+    );
     await sleep({ ms: 300 });
     console.log(
         '-'.repeat(50),
         '\nReceived response from server:',
-        responseEcho,
+        JSON.stringify(responseEcho, null, 2),
     );
 
     // await sleep({ ms: 1000 });
