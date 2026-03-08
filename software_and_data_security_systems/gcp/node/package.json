@@ -1,0 +1,31 @@
+{
+    "name": "node",
+    "version": "1.0.0",
+    "description": "",
+    "main": "./dist/index.js",
+    "scripts": {
+        "build": "tsc -p ./tsconfig.json",
+        "start": "node ./dist/src/server.js",
+        "server:start": "pnpm build && pnpm start",
+        "client:start": "pnpm build && node ./dist/src/client.js",
+        "server:debug": "pnpm build && node --inspect ./dist/src/server.js",
+        "client:debug": "pnpm build && node --inspect ./dist/src/client.js",
+        "lint": "pnpm eslint .",
+        "format": "prettier --write ."
+    },
+    "keywords": [],
+    "author": "",
+    "license": "ISC",
+    "devDependencies": {
+        "@eslint/js": "^9.39.1",
+        "@types/node": "^24.10.0",
+        "eslint": "^9.39.1",
+        "prettier": "3.6.2",
+        "typescript": "^5.9.3",
+        "@types/async-lock": "^1.4.2",
+        "typescript-eslint": "^8.46.3"
+    },
+    "dependencies": {
+        "async-lock": "^1.4.1"
+    }
+}

@@ -1,0 +1,70 @@
+services:
+  node_a:
+    build: ./node
+    hostname: a.local
+    container_name: node_a
+    networks:
+      - network_ab
+      - network_ac
+      - network_ad
+    environment:
+      - NODE_NAME=a
+    env_file:
+      - .env
+
+  node_b:
+    build: ./node
+    hostname: b.local
+    container_name: node_b
+    networks:
+      - network_ab
+      - network_bc
+    environment:
+      - NODE_NAME=b
+    env_file:
+      - .env
+
+  node_c:
+    build: ./node
+    hostname: c.local
+    container_name: node_c
+    networks:
+      - network_ac
+      - network_bc
+      - network_cd
+    environment:
+      - NODE_NAME=c
+    env_file:
+      - .env
+
+  node_d:
+    build: ./node
+    hostname: d.local
+    container_name: node_d
+    networks:
+      - network_ad
+      - network_cd
+      - network_de
+    environment:
+      - NODE_NAME=d
+    env_file:
+      - .env
+
+  node_e:
+    build: ./node
+    hostname: e.local
+    container_name: node_e
+    networks:
+      - network_de
+    environment:
+      - NODE_NAME=e
+    env_file:
+      - .env
+
+networks:
+  network_ab:
+  network_ac:
+  network_ad:
+  network_bc:
+  network_cd:
+  network_de:
